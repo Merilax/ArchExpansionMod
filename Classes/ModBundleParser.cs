@@ -34,36 +34,46 @@ public class ModBundleParser
 	public static List<BundleRecord> loadedModRecords = [];
 	public static List<string> registeredPrefixes = [];
 
+	private static bool parsedOnce = false;
+	public static List<string> allManifestPaths = [];
+	public static Dictionary<string, string> bundleRootPaths = [];
+
 	public static void ParseModBundles()
 	{
+		if (parsedOnce) return;
+		
+		pendingLoadModDefs.Clear();
+		loadedModDefs.Clear();
+		loadedModRecords.Clear();
+		registeredPrefixes.Clear();
+		allManifestPaths.Clear();
+		bundleRootPaths.Clear();
+
 		string contentRoot = Path.Combine(Paths.PluginPath, Plugin.BUNDLE_ROOT);
-
 		if (!Directory.Exists(contentRoot)) Directory.CreateDirectory(contentRoot);
-		string[] dirs = Directory.GetDirectories(contentRoot);
+		GatherManifests(contentRoot);
 
-		foreach (var dirPath in dirs)
+		foreach (var manifestPath in allManifestPaths)
 		{
+			Plugin.LogInfo("Loading mod bundle: " + manifestPath);
+
+			if (!File.Exists(manifestPath))
+			{
+				Plugin.Log.LogError("Could not find a manifest.json file in path: " + manifestPath);
+				continue;
+			}
+
+			var dirPath = Path.GetDirectoryName(manifestPath);
+
 			try
 			{
-				Plugin.LogInfo("Loading mod bundle: " + dirPath);
-				if (!File.Exists(Path.Combine(dirPath, "manifest.json")))
-				{
-					Plugin.Log.LogError("Could not find a manifest.json file in mod directory: " + dirPath);
-					continue;
-				}
-
-				string jsonStr = File.ReadAllText(Path.Combine(dirPath, "manifest.json"));
+				string jsonStr = File.ReadAllText(manifestPath);
 
 				ModDefinition modDef = JsonSerializer.Deserialize<ModDefinition>(jsonStr, new JsonSerializerOptions() { IncludeFields = true }); // WriteIndented = true
 
 				if (modDef.bundleName == null || modDef.bundleName.Length <= 0)
 				{
 					Plugin.Log.LogError("Manifest error: bundleName is empty.");
-					continue;
-				}
-				if (modDef.armors == null || modDef.coolers == null || modDef.generators == null || modDef.radars == null || modDef.thrusters == null || modDef.physics == null || modDef.specials == null || modDef.weapons == null || modDef.joints == null || modDef.ornaments == null)
-				{
-					Plugin.Log.LogError("Manifest error: Missing category entries.");
 					continue;
 				}
 
@@ -74,6 +84,7 @@ public class ModBundleParser
 				}
 
 				pendingLoadModDefs.Add(modDef);
+				bundleRootPaths.Add(modDef.bundleName, dirPath);
 				loadedModRecords.Add(new(modDef.bundleName, modDef.bundleVersion));
 			}
 			catch (Exception ex)
@@ -86,6 +97,24 @@ public class ModBundleParser
 		Plugin.LogInfo($"Detected and loaded {pendingLoadModDefs.Count} module bundles.");
 
 		ModAssetHandler.PrepareAssets();
+	}
+
+	private static bool GatherManifests(string searchPath)
+	{
+		if (parsedOnce) return false;
+		if (!Directory.Exists(searchPath)) return false;
+
+		if (File.Exists(Path.Join(searchPath, "manifest.json")))
+			if (Directory.GetFiles(searchPath).Length >= 2)
+				allManifestPaths.Add(Path.Join(searchPath, "manifest.json"));
+			else
+				Plugin.LogWarning($"There were not enough files found at bundle path: {searchPath}");
+
+		foreach (var folder in Directory.GetDirectories(searchPath))
+			if (GatherManifests(folder) == false)
+				return false;
+
+		return true;
 	}
 
 	public static bool IsValidPrefix(string key)

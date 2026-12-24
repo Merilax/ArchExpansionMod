@@ -42,11 +42,26 @@ public class ModAssetHandler
 		{
 			Plugin.LogInfo($"Initializing mod bundle {modDef.bundleName}...");
 
+			if (!ModBundleParser.bundleRootPaths.ContainsKey(modDef.bundleName))
+			{
+				Plugin.LogError($"A preload entry was not found for bundle {modDef.bundleName}, skipping.");
+				continue;
+			}
+
+			// Path.Combine(Plugin.BUNDLE_ROOT, modDef.bundleName, modDef.bundleName)
+			string bundleFilePath = Path.Combine(ModBundleParser.bundleRootPaths[modDef.bundleName], modDef.bundleName);
+
+			if (!File.Exists(bundleFilePath))
+			{
+				Plugin.LogError($"Couldn't find bundle file at: {bundleFilePath}");
+				continue;
+			}
+
 			var map = new ResourceLocationMap($"{modDef.bundleName}ContentCatalog", modDef.moduleCount);
 
 			var bundleLoc = new ResourceLocationBase(
 				modDef.bundleName,
-				Path.Combine(Plugin.BUNDLE_ROOT, modDef.bundleName, modDef.bundleName),
+				bundleFilePath,
 				typeof(AssetBundleProvider).FullName,
 				Il2CppType.From(typeof(IAssetBundleResource)));
 
@@ -63,7 +78,7 @@ public class ModAssetHandler
 			Plugin.LogInfo($"Registering module definitions...");
 			for (int i = 0; i < 12; i++)
 			{
-				List<string> category;
+				List<string> category = null;
 				switch (i)
 				{
 					case 0: category = modDef.armors; break;
@@ -80,6 +95,10 @@ public class ModAssetHandler
 					case 11: category = modDef.framesBottom; break;
 					default: continue;
 				}
+
+				if (category == null) continue;
+				if (category.Count == 0) continue;
+
 				foreach (var itemName in category)
 				{
 					string moduleRoot = $"Assets/{modDef.bundleName}/Modules/{categories[i]}/";
@@ -96,9 +115,7 @@ public class ModAssetHandler
 						RegisterAsset<GameObject>($"{moduleOrFrame}{moduleList._name}", $"{moduleRoot}{itemName}/Module.prefab", typeof(BundledAssetProvider), map, deps);
 						RegisterAsset<Sprite>($"Sumb_{moduleList._name}", $"{moduleRoot}{itemName}/Thumb.png", typeof(BundledAssetProvider), map, deps);
 						RegisterAsset<ModuleDataDef>($"{moduleList._MdName}", $"{moduleRoot}{itemName}/DataDef.asset", typeof(BundledAssetProvider), map, deps);
-						// RegisterAsset<TranslationTable>($"Translation_{moduleList._name}", $"{moduleRoot}{itemName}/Translation.asset", typeof(BundledAssetProvider), map, deps);
 
-						// ModuleDefs.translationAssetKeys.Add($"Translation_{moduleList._name}");
 						ModuleRegistrator.moduleLists[i].Add(moduleList);
 						loadedModules++;
 					}
@@ -116,6 +133,7 @@ public class ModAssetHandler
 			ModBundleParser.registeredPrefixes.Add(modDef.bundleName + '_');
 
 			Plugin.LogInfo($"Mod bundle {modDef.bundleName} initialized successfully with {loadedModules} modules.");
+			if (loadedModules != modDef.moduleCount) Plugin.LogWarning("The module count defined in the bundle manifest does not match with result.");
 		}
 	}
 
