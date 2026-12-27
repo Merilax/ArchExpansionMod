@@ -113,6 +113,7 @@ public class ModMachineBuild
 
 	public static void SetCustomData(int playerId, string data)
 	{
+		if (Plugin.isDisabled) return;
 		Plugin.LogInfo("Updating CustomData for player ID: " + playerId);
 		try
 		{
@@ -143,6 +144,7 @@ public class ModMachineBuild
 
 	private static void ReassignMaterials(Renderer Ren, bool IsSub, int playerId, Il2CppSystem.Collections.Generic.List<Material> premadeArray = null)
 	{
+		if (Plugin.isDisabled) return;
 		var myCustomData = customMachineDatas[playerId];
 		Material[] customMats = IsSub ? myCustomData.subMaterials : myCustomData.mainMaterials;
 		Il2CppSystem.Collections.Generic.List<Material> newMats = new(Ren.sharedMaterials.Count);
@@ -182,6 +184,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine._ExecuteBuildMachine_Q_d__47), nameof(BuildMachine._ExecuteBuildMachine_Q_d__47.MoveNext))]
 	private static void OnExecuteBuildMachine_Pre1(BuildMachine._ExecuteBuildMachine_Q_d__47 __instance)
 	{
+		if (Plugin.isDisabled) return;
 		if (__instance.__1__state != 0) return;
 		OnLoadMachine(__instance.__4__this.FileName, __instance.__4__this);
 	}
@@ -189,6 +192,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine._ExecuteBuildMachine_Q_d__48), nameof(BuildMachine._ExecuteBuildMachine_Q_d__48.MoveNext))]
 	private static void OnExecuteBuildMachine_Pre2(BuildMachine._ExecuteBuildMachine_Q_d__48 __instance)
 	{
+		if (Plugin.isDisabled) return;
 		if (__instance.__1__state == 0)
 			OnLoadMachine(__instance.__4__this.FileName, __instance.__4__this);
 
@@ -201,6 +205,7 @@ public class ModMachineBuild
 
 	private static void OnLoadMachine(string FileName, BuildMachine build = null)
 	{
+		if (Plugin.isDisabled) return;
 		Plugin.LogInfo("Loading mech data: " + FileName);
 		if (FileName.StartsWith("Machine"))
 		{
@@ -236,6 +241,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.SaveBuildData))]
 	public static void OnSaveMachine(string FileName)
 	{
+		if (Plugin.isDisabled) return;
 		string slotNum = FileName[11..14];
 		string json = JsonSerializer.Serialize(customMachineDatas[OnlineHelper.myPlayerID], Plugin.jsonIndentedOptions);
 
@@ -244,10 +250,22 @@ public class ModMachineBuild
 		File.WriteAllText(Path.Combine(Plugin.CUSTOM_MACHINE_PATH, $"Arc{slotNum}", $"Arc{slotNum}.json"), json);
 	}
 
+	public static void LoadDefaultMachine()
+	{
+		var bm = AllPlayerData.ins.GetMyPlayer().Relay.buildMachine;
+		bm.SaveBuildData(DataManager.ins.GetLastDesignDataPath(), false);
+
+		MatchManager.ins._myMachineNormalized = true;
+		bm.UseResources = true;
+		bm.FileName = "Criterian";
+		bm.StartCoroutine(bm.ExecuteBuildMachine_Q(false, false, null, false));
+	}
+
 	[HarmonyPostfix]
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.RefreshMats))]
 	private static void BuildMachine_RefreshMats(BuildMachine __instance, bool IsMain)
 	{
+		if (Plugin.isDisabled) return;
 		int playerId = OnlineHelper.myPlayerID;
 		if (NetworkManager.ins != null && NetworkManager.ins.curGameMode != NetworkManager.NetworkGameMode.offline)
 			playerId = __instance.MachineRoot.GetComponent<StatusManager>()._sync?.playerID - 1 ?? OnlineHelper.myPlayerID;
@@ -267,6 +285,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.RefreshCompositeMechShader))]
 	private static void BuildMachine_RefreshCompositeMechShader(Material m, MaterialData md, ref bool __runOriginal)
 	{
+		if (Plugin.isDisabled) return;
 		if (m == null) { Plugin.LogWarning("ERR: No shader"); return; }
 		if (m.shader.name != "Shader Graphs/CompositeMechShader")
 		{
@@ -281,6 +300,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.SetPalette))]
 	private static void BuildMachine_SetPalette(BuildMachine __instance, Renderer Ren, bool IsSub)
 	{
+		if (Plugin.isDisabled) return;
 		if (Ren == null) return;
 		if (Ren.TryGetComponent<VisualEffect>(out var vfx)) return;
 
@@ -295,6 +315,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.Preview_InitMaterial))]
 	private static void BuildMachine_Preview_InitMaterial(BuildMachine __instance)
 	{
+		if (Plugin.isDisabled) return;
 		int playerId = OnlineHelper.myPlayerID;
 		if (NetworkManager.ins != null && NetworkManager.ins.curGameMode != NetworkManager.NetworkGameMode.offline)
 			playerId = __instance.MachineRoot.GetComponent<StatusManager>()._sync?.playerID - 1 ?? OnlineHelper.myPlayerID;
@@ -317,6 +338,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.Preview_SetMaterial))] // WARN: IsSecret is not accounted for.
 	private static void BuildMachine_Preview_SetMaterial_Pre(BuildMachine __instance, Transform root)
 	{
+		if (Plugin.isDisabled) return;
 		recoveredRendererMaterials.Clear();
 
 		int playerId = OnlineHelper.myPlayerID;
@@ -349,6 +371,7 @@ public class ModMachineBuild
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.Preview_SetMaterial))]
 	private static void BuildMachine_Preview_SetMaterial(BuildMachine __instance, Transform root)
 	{
+		if (Plugin.isDisabled) return;
 		int playerId = OnlineHelper.myPlayerID;
 		if (NetworkManager.ins != null && NetworkManager.ins.curGameMode != NetworkManager.NetworkGameMode.offline)
 			playerId = __instance.MachineRoot.GetComponent<StatusManager>()._sync?.playerID - 1 ?? OnlineHelper.myPlayerID;

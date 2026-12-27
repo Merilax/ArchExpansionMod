@@ -35,11 +35,13 @@ public class ModAssetHandler
 		public readonly string bundleName = bundleName;
 	}
 	public static List<ModuleDefinition> moduleDefLists = [];
+	public static List<IResourceLocator> allLocators = [];
 
 	public static void PrepareAssets()
 	{
 		foreach (var modDef in ModBundleParser.pendingLoadModDefs)
 		{
+			allLocators.Clear();
 			Plugin.LogInfo($"Initializing mod bundle {modDef.bundleName}...");
 
 			if (!ModBundleParser.bundleRootPaths.ContainsKey(modDef.bundleName))
@@ -128,6 +130,7 @@ public class ModAssetHandler
 				}
 			}
 			Addressables.AddResourceLocator(map.Cast<IResourceLocator>());
+			allLocators.Add(map.Cast<IResourceLocator>());
 
 			ModBundleParser.loadedModDefs.Add(modDef);
 			ModBundleParser.registeredPrefixes.Add(modDef.bundleName + '_');

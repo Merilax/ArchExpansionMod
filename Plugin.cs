@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Collections.Generic;
+using System.IO;
 using System.Text.Json;
 using ArchEmperorLib;
 using BepInEx;
@@ -7,6 +8,7 @@ using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using UnityEngine;
+using UnityEngine.AddressableAssets;
 using UnityEngine.Localization.Settings;
 
 namespace ArchExpansionMod;
@@ -24,6 +26,7 @@ public class Plugin : BasePlugin
 	public static JsonSerializerOptions jsonIndentedOptions;
 	public static JsonSerializerOptions jsonInlineOptions;
 	public static UniverseLib.AssetBundle assets;
+	public static bool isDisabled = false;
 	public override void Load()
 	{
 		Log = BepInEx.Logging.Logger.CreateLogSource("ExpansionMod");
@@ -60,14 +63,96 @@ public class Plugin : BasePlugin
 		jsonInlineOptions.Converters.Add(new ColorConverter());
 		jsonInlineOptions.Converters.Add(new MaterialDataConverter());
 
+		List<RPCComms.RPCDefinition> RPCs = [new() { command = "SetCustomData", callable = OnlineHelper.RPC_SetCustomData }];
+		ModRegistry.Register(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION, RequirementScope.Everyone, VersionStrictness.Exact, () => ModBundleParser.loadedModRecords, SetLoadMod, RPCs);
+
 		IL2CPPChainloader.AddUnityComponent<ModModuleLoader>();
 
 		ModBundleParser.ParseModBundles();
 		ModuleRegistrator.PopulateModuleList();
 		ModuleRegistrator.PopulateThumbnails();
-
-		ModRegistry.Register(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION, RequirementScope.Everyone, VersionStrictness.Exact, () => ModBundleParser.loadedModRecords);
 	}
+
+	public static bool UnloadMod()
+	{
+		try
+		{
+			isDisabled = true;
+			// GameObject.FindFirstObjectByType<MachineDesignerMain>().CloseDesigner();
+			ModMachineDesignerUI.UnloadUI();
+
+			ModuleRegistrator.ClearModulelist();
+			ModuleRegistrator.ClearLocalization();
+			ModModuleLoader.thumbnails.Clear();
+
+			foreach (var loc in ModAssetHandler.allLocators)
+				Addressables.RemoveResourceLocator(loc);
+
+			ModBundleParser.UnloadMod();
+			ModMachineBuild.LoadDefaultMachine();
+
+			ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.Unloaded);
+			return true;
+		}
+		catch (System.Exception ex)
+		{
+			ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.Error);
+			LogError(ex);
+		}
+		return false;
+	}
+	public static bool LoadMod()
+	{
+		try
+		{
+			ModBundleParser.ParseModBundles();
+			ModuleRegistrator.PopulateModuleList();
+			ModuleRegistrator.PopulateThumbnails();
+			var designerUI = GameObject.FindFirstObjectByType<MachineDesignerUI>();
+			ModMachineDesignerUI.MachineDesignerUI_Start(designerUI);
+
+			isDisabled = false;
+			ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.OK);
+			return true;
+		}
+		catch (System.Exception ex)
+		{
+			ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.Error);
+			LogError(ex);
+		}
+		return false;
+	}
+	public static bool ReloadMod()
+	{
+		try
+		{
+			UnloadMod();
+			LoadMod();
+			ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.OK);
+			return true;
+		}
+		catch (System.Exception ex)
+		{
+			ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.Error);
+			LogError(ex);
+		}
+		return false;
+	}
+	public static bool SetLoadMod(bool load)
+	{
+		try
+		{
+			if (load) return LoadMod();
+			else return UnloadMod();
+		}
+		catch (System.Exception ex)
+		{
+			ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.Error);
+			LogError(ex);
+		}
+		return false;
+	}
+
 	public static void LogInfo(object data) => Log.LogInfo(data);
 	public static void LogWarning(object data) => Log.LogWarning(data);
 	public static void LogError(object data) => Log.LogError(data);
@@ -88,13 +173,13 @@ public class Main
 	{
 		ModuleRegistrator.PopulateLocalization();
 		LocalizationSettings.add_SelectedLocaleChanged((Il2CppSystem.Action<UnityEngine.Localization.Locale>)((locale) => ModuleRegistrator.PopulateLocalization()));
-		RPCComms.RPC_Register(MyPluginInfo.PLUGIN_GUID, "SetCustomData", OnlineHelper.RPC_SetCustomData);
 	}
 
 	[HarmonyPrefix]
 	[HarmonyPatch(typeof(LeaderBoardsManager), nameof(LeaderBoardsManager.AddScore))]
 	public static void LeaderBoardsManager_AddScore(ref bool __runOriginal, ref Il2CppSystem.Threading.Tasks.Task<bool> __result)
 	{
+		if (Plugin.isDisabled) return;
 		__runOriginal = false;
 		__result = new(true); // Dumb but works
 	}
@@ -103,6 +188,7 @@ public class Main
 	[HarmonyPatch(typeof(DataManager), nameof(DataManager.GetUnlockStatus))]
 	public static void GetUnlockStatus(ref string key, ref bool __runOriginal, ref DataManager.UnlockStatus __result)
 	{
+		if (Plugin.isDisabled) return;
 		if (ModBundleParser.IsValidPrefix(key))
 		{
 			__runOriginal = false;
@@ -114,6 +200,7 @@ public class Main
 	[HarmonyPatch(typeof(Pooler), nameof(Pooler.InstantiateModuleSync))]
 	public static void InstantiateModuleSync(ref string name, ref GameObject __result)
 	{
+		if (Plugin.isDisabled) return;
 		Plugin.LogDebug("InstantiateModuleSync: " + name);
 		if (ModBundleParser.IsValidPrefix(name))
 		{
@@ -125,12 +212,14 @@ public class Main
 	// [HarmonyPatch(typeof(MachineDesignerUI), nameof(MachineDesignerUI.Install_ShowModuleInfo))]
 	public static void Install_ShowModuleInfo(int sumbNum, int dataNum)
 	{
+		if (Plugin.isDisabled) return;
 		Plugin.LogDebug($"Install_ShowModuleInfo: {sumbNum} / {dataNum}");
 	}
 	// [HarmonyPrefix]
 	// [HarmonyPatch(typeof(MyUtility), nameof(MyUtility.GetModuleInfo))]
 	public static void GetModuleInfo(ref ModuleDataDef data, ref bool IsSmall)
 	{
+		if (Plugin.isDisabled) return;
 		Plugin.LogDebug($"GetModuleInfo: {data._Name} / {IsSmall}");
 	}
 
@@ -139,6 +228,7 @@ public class Main
 	[HarmonyPatch(typeof(ModuleAnimator), nameof(ModuleAnimator.UpdateFloatingJoint))]
 	public static void ModuleAnimator_UpdateFloatingJoint(ModuleAnimator __instance, ref bool __runOriginal)
 	{
+		if (Plugin.isDisabled) return;
 		if (__instance._Type == ModuleAnimator.AnimType.FloatJoint)
 		{
 			ModuleData moduleData = __instance.transform.GetComponent<ModuleData>();
@@ -161,6 +251,8 @@ public class MainMenu
 	{
 		if (once) return; once = true;
 		ModManager.SetCredits(MyPluginInfo.PLUGIN_GUID, MakeCredits());
+		ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.OK);
+
 	}
 	private static CreditBlock MakeCredits()
 	{
