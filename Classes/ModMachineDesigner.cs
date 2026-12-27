@@ -9,6 +9,33 @@ namespace ArchExpansionMod;
 
 public class ModMachineDesignerUI
 {
+	public static List<Button> materialButtons = [];
+
+	public static void UnloadUI()
+	{
+		var designerUI = GameObject.FindFirstObjectByType<MachineDesignerUI>();
+		designerUI.Install_PageNumber.gameObject.active = false;
+		designerUI.Install_NextAndPrev[0].gameObject.active = false;
+		designerUI.Install_NextAndPrev[1].gameObject.active = false;
+		designerUI.Paint_ClosePaletteEdit();
+
+		foreach (var btn in materialButtons)
+			btn.gameObject.active = false;
+		materialButtons.Clear();
+
+		Navigation nav = designerUI.Paint_PaletteEditGp.transform.GetChild(6).GetComponent<Button>().navigation;
+		nav.selectOnDown = designerUI.Paint_PaletteEditGp.transform.GetChild(7).GetComponent<Button>();
+		designerUI.Paint_PaletteEditGp.transform.GetChild(6).GetComponent<Button>().navigation = nav;
+		nav = designerUI.Paint_PaletteEditGp.transform.GetChild(7).GetComponent<Button>().navigation;
+		nav.selectOnUp = designerUI.Paint_PaletteEditGp.transform.GetChild(6).GetComponent<Button>();
+		designerUI.Paint_PaletteEditGp.transform.GetChild(7).GetComponent<Button>().navigation = nav;
+
+		var tempPos = designerUI.Paint_PaletteEditGp.transform.GetChild(7).localPosition;
+		designerUI.Paint_PaletteEditGp.transform.GetChild(7).localPosition = new(tempPos.x, tempPos.y + (45 * 4), tempPos.z);
+		tempPos = designerUI.Paint_PaletteEditGp.transform.GetChild(8).localPosition;
+		designerUI.Paint_PaletteEditGp.transform.GetChild(8).localPosition = new(tempPos.x, tempPos.y + (45 * 4), tempPos.z);
+	}
+
 	[HarmonyPostfix]
 	[HarmonyPatch(typeof(MachineDesignerUI), nameof(MachineDesignerUI.Start))]
 	public static void MachineDesignerUI_Start(MachineDesignerUI __instance)
@@ -25,7 +52,7 @@ public class ModMachineDesignerUI
 		Vector3 tempPos = __instance.Paint_PaletteEditGp.transform.GetChild(6).localPosition;
 
 		string[] btnNames = ["GLASS", "EXTRA 1", "EXTRA 2", "EXTRA 3"];
-		List<Button> buttons = [];
+
 		for (int i = 0; i < btnNames.Length; i++)
 		{
 			GameObject go = GameObject.Instantiate(original: sampleColorEdit, parent: __instance.Paint_PaletteEditGp.transform);
@@ -37,25 +64,25 @@ public class ModMachineDesignerUI
 			newBtn.onClick.AddListener((Action)(() => __instance.Paint_OpenMatSettings(temp)));
 			go.GetComponentInChildren<TextMeshProUGUI>().text = btnNames[i];
 
-			buttons.Add(newBtn);
+			materialButtons.Add(newBtn);
 		}
 
-		for (int i = 0; i < buttons.Count; i++)
+		for (int i = 0; i < materialButtons.Count; i++)
 		{
-			var btn = buttons[i].GetComponent<Button>();
+			var btn = materialButtons[i].GetComponent<Button>();
 			if (i == 0)
-				ArchEmperorLib.Utils.SetUINavigation(btn, new() { up = __instance.Paint_PaletteEditGp.transform.GetChild(6).GetComponent<Button>(), down = buttons[i + 1] });
+				ArchEmperorLib.Utils.SetUINavigation(btn, new() { up = __instance.Paint_PaletteEditGp.transform.GetChild(6).GetComponent<Button>(), down = materialButtons[i + 1] });
 			else if (i == btnNames.Length - 1)
-				ArchEmperorLib.Utils.SetUINavigation(btn, new() { up = buttons[i - 1], down = __instance.Paint_PaletteEditGp.transform.GetChild(7).GetComponent<Button>() });
+				ArchEmperorLib.Utils.SetUINavigation(btn, new() { up = materialButtons[i - 1], down = __instance.Paint_PaletteEditGp.transform.GetChild(7).GetComponent<Button>() });
 			else
-				ArchEmperorLib.Utils.SetUINavigation(btn, new() { up = buttons[i - 1], down = buttons[i + 1] });
+				ArchEmperorLib.Utils.SetUINavigation(btn, new() { up = materialButtons[i - 1], down = materialButtons[i + 1] });
 		}
 
 		Navigation nav = __instance.Paint_PaletteEditGp.transform.GetChild(6).GetComponent<Button>().navigation;
-		nav.selectOnDown = buttons[0];
+		nav.selectOnDown = materialButtons[0];
 		__instance.Paint_PaletteEditGp.transform.GetChild(6).GetComponent<Button>().navigation = nav;
 		nav = __instance.Paint_PaletteEditGp.transform.GetChild(7).GetComponent<Button>().navigation;
-		nav.selectOnUp = buttons[^1];
+		nav.selectOnUp = materialButtons[^1];
 		__instance.Paint_PaletteEditGp.transform.GetChild(7).GetComponent<Button>().navigation = nav;
 
 		tempPos = __instance.Paint_PaletteEditGp.transform.GetChild(7).localPosition;
@@ -68,6 +95,7 @@ public class ModMachineDesignerUI
 	[HarmonyPatch(typeof(MachineDesignerUI), nameof(MachineDesignerUI.Paint_OpenMatSettings))]
 	public static void MachineDesignerUI_OpenMatSettings(MachineDesignerUI __instance, int MatNum, ref bool __runOriginal)
 	{
+		if (Plugin.isDisabled) return;
 		if (MatNum > 6)
 		{
 			__runOriginal = false;
@@ -131,6 +159,7 @@ public class ModMachineDesigner
 	[HarmonyPatch(typeof(MachineDesignerMain), nameof(MachineDesignerMain.Paint_StartMaterialEdit))]
 	public static void MachineDesignerMain_StartMaterialEdit(MachineDesignerMain __instance, int num, ref bool __runOriginal)
 	{
+		if (Plugin.isDisabled) return;
 		int playerId = OnlineHelper.myPlayerID;
 		ModMachineBuild.currentEditMaterialIndex = num - 7;
 		if (num >= 7 && num <= 10)
@@ -148,6 +177,7 @@ public class ModMachineDesigner
 	[HarmonyPatch(typeof(MachineDesignerMain), nameof(MachineDesignerMain.Paint_Copy))]
 	private static void MachineDesignerMain_PaintCopy(MachineDesignerMain __instance)
 	{
+		if (Plugin.isDisabled) return;
 		int playerId = OnlineHelper.myPlayerID;
 		var customMachineData = ModMachineBuild.customMachineDatas[playerId];
 		ModMachineBuild.copiedMatData = __instance.CurrentPaletteIsMain ? customMachineData.mainMatData : customMachineData.subMatData;
@@ -157,6 +187,7 @@ public class ModMachineDesigner
 	[HarmonyPatch(typeof(MachineDesignerMain), nameof(MachineDesignerMain.Paint_Paste))]
 	private static void MachineDesignerMain_PaintPaste(MachineDesignerMain __instance)
 	{
+		if (Plugin.isDisabled) return;
 		int playerId = OnlineHelper.myPlayerID;
 		if (ModMachineBuild.copiedMatData == null) return;
 		var customMachineData = ModMachineBuild.customMachineDatas[playerId];

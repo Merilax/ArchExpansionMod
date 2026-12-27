@@ -9,11 +9,13 @@ public class OnlineHelper
 	public static int myPlayerID = 0; // +1 in NetworkSync
 	public static void RPC_SendString(string command, string data)
 	{
+		if (Plugin.isDisabled) return;
 		RPCComms.RPC_SendString(MyPluginInfo.PLUGIN_GUID, command, data);
 	}
 
 	public static void RPC_SetCustomData(string data)
 	{
+		if (Plugin.isDisabled) return;
 		var args = data.Split("::");
 		if (args.Length <= 0 || args.Length > 2) return;
 
@@ -26,6 +28,7 @@ public class OnlineHelper
 	[HarmonyPatch(typeof(NetworkSync._Init_AfterSpawn_d__116), nameof(NetworkSync._Init_AfterSpawn_d__116.MoveNext))]
 	private static void StatusManager_SetSync(NetworkSync._Init_AfterSpawn_d__116 __instance, ref bool __result)
 	{
+		if (Plugin.isDisabled) return;
 		if (__result == false)
 		{
 			if (!__instance.__4__this.myStatus.IsMyPlayer) return;
@@ -51,6 +54,7 @@ public class OnlineHelper
 	[HarmonyPatch(typeof(NetworkBridge), nameof(NetworkBridge.SendBuildData))]
 	private static void NetworkBridge_SendBuildData(int id, int receiverId)
 	{
+		if (Plugin.isDisabled) return;
 		if (receiverId == -1)
 		{
 			var data = ModMachineBuild.ConstructNetworkData(ModMachineBuild.myCustomData);

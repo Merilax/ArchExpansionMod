@@ -9,7 +9,6 @@ public class ModModuleLoader : MonoBehaviour
 {
 	public static ModModuleLoader instance;
 
-	public static List<Sprite> thumbnails = [];
 	public static Dictionary<string, GameObject> markers = new()
 	{
 		{"Thrust", null},
@@ -17,6 +16,7 @@ public class ModModuleLoader : MonoBehaviour
 		{"Connector", null},
 	};
 
+	public static List<Sprite> thumbnails = [];
 	public static Dictionary<string, bool> partIsFrame = [];
 
 	public void Awake()
@@ -27,6 +27,7 @@ public class ModModuleLoader : MonoBehaviour
 
 	public static void SetupModule(GameObject module, string key)
 	{
+		if (Plugin.isDisabled) return;
 		ModuleData moduleData = module.GetComponent<ModuleData>();
 
 		if (key.StartsWith("Module/") || key.StartsWith("Frame/")) moduleData._FileName = key;
@@ -78,6 +79,7 @@ public class ModModuleLoader : MonoBehaviour
 
 	public static void ReplaceAssets(GameObject module, ModuleData data)
 	{
+		if (Plugin.isDisabled) return;
 		// Connectors
 		foreach (ConnectTarget CT in data.ConnectorsCT)
 			SetupConnector(CT);
@@ -91,6 +93,7 @@ public class ModModuleLoader : MonoBehaviour
 
 	public static void SetupConnector(ConnectTarget CT)
 	{
+		if (Plugin.isDisabled) return;
 		// Plugin.LogDebug(markers["Connector"].gameObject);
 		GameObject newMarker = Instantiate<GameObject>(markers["Connector"].gameObject);
 		newMarker.transform.SetParent(CT._Marker.gameObject.transform.parent);
@@ -103,6 +106,7 @@ public class ModModuleLoader : MonoBehaviour
 	}
 	public static void SetupThruster(GameObject module, ModuleData data)
 	{
+		if (Plugin.isDisabled) return;
 		var thrusterInfos = module.GetComponents<ThrusterInfo>();
 		if (thrusterInfos.Count == 0)
 		{
@@ -144,6 +148,7 @@ public class ModModuleLoader : MonoBehaviour
 	}
 	public static void SetupEmitter(GameObject module, ModuleData data)
 	{
+		if (Plugin.isDisabled) return;
 		UsingController UC = module.GetComponent<UsingController>();
 		if (UC == null)
 		{
@@ -173,6 +178,7 @@ public class ModModuleLoader : MonoBehaviour
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.ChangeFrame))]
 	private static void BuildMachine_ChangeFrame(BuildMachine __instance, bool IsUpper)
 	{
+		if (Plugin.isDisabled) return;
 		BuildFrame frame = IsUpper ? __instance.BuildFrame_T : __instance.BuildFrame_B;
 		frame._ModuleData._MyID = -1;
 		ReplaceAssets(frame.gameObject, frame._ModuleData);
@@ -182,6 +188,7 @@ public class ModModuleLoader : MonoBehaviour
 	[HarmonyPatch(typeof(MachineManager), nameof(MachineManager.SetRootAnimationOverride))]
 	private static void MachineManager_SetRootAnimationOverride(MachineManager __instance)
 	{
+		if (Plugin.isDisabled) return;
 		__instance._BM.BuildFrame_T._ModuleData._MyID = -1;
 		__instance._BM.BuildFrame_B._ModuleData._MyID = -1;
 	}

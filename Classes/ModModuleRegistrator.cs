@@ -23,8 +23,6 @@ public static class ModuleRegistrator
 		[], // Frame Bottom
 	];
 
-	// public static List<string> translationAssetKeys = [];
-
 	public static void PopulateModuleList()
 	{
 		for (int i = 0; i < 12; i++)
@@ -52,6 +50,17 @@ public static class ModuleRegistrator
 				AllItemList.AllFrameList[i - 10] = newArr.ToArray();
 			}
 		}
+	}
+	public static void ClearModulelist()
+	{
+		foreach (var list in moduleLists)
+			list.Clear();
+
+		int[] moduleCount = [29, 16, 15, 10, 37, 4, 4, 32, 40, 21];
+		for (int i = 0; i < moduleCount.Length; i++)
+			AllItemList.AllModuleList[i] = AllItemList.AllModuleList[i].ToList().GetRange(0, moduleCount[i]).ToArray();
+		AllItemList.AllFrameList[0] = AllItemList.AllFrameList[0].ToList().GetRange(0, 3).ToArray();
+		AllItemList.AllFrameList[1] = AllItemList.AllFrameList[1].ToList().GetRange(0, 4).ToArray();
 	}
 
 	public static void PopulateThumbnails()
@@ -95,6 +104,35 @@ public static class ModuleRegistrator
 				tableChineseTraditional.AddEntry(table.ID, table.TraditionalChinese);
 				tableEnglish.AddEntry(table.ID, table.English);
 				tableJapanese.AddEntry(table.ID, table.Japanese);
+			}
+		}
+	}
+	public static void ClearLocalization()
+	{
+		var strDB = LocalizationSettings.Instance.GetStringDatabase();
+		var tableChineseSimplified = strDB.GetTable("Single", LocalizationSettings.AvailableLocales.Locales[0]);
+		var tableChineseTraditional = strDB.GetTable("Single", LocalizationSettings.AvailableLocales.Locales[1]);
+		var tableEnglish = strDB.GetTable("Single", LocalizationSettings.AvailableLocales.Locales[2]);
+		var tableJapanese = strDB.GetTable("Single", LocalizationSettings.AvailableLocales.Locales[3]);
+
+		foreach (var modDef in ModBundleParser.loadedModDefs)
+		{
+			foreach (var table in modDef.translationTables)
+			{
+				if (table.isFrame)
+				{
+					if (!table.ID.StartsWith("afl_"))
+						table.ID = "afl_" + table.ID;
+				}
+				else
+				{
+					if (!table.ID.StartsWith("mod_"))
+						table.ID = "mod_" + table.ID;
+				}
+				tableChineseSimplified.RemoveEntry(table.ID);
+				tableChineseTraditional.RemoveEntry(table.ID);
+				tableEnglish.RemoveEntry(table.ID);
+				tableJapanese.RemoveEntry(table.ID);
 			}
 		}
 	}

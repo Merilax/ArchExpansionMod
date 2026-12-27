@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -41,13 +40,6 @@ public class ModBundleParser
 	public static void ParseModBundles()
 	{
 		if (parsedOnce) return;
-		
-		pendingLoadModDefs.Clear();
-		loadedModDefs.Clear();
-		loadedModRecords.Clear();
-		registeredPrefixes.Clear();
-		allManifestPaths.Clear();
-		bundleRootPaths.Clear();
 
 		string contentRoot = Path.Combine(Paths.PluginPath, Plugin.BUNDLE_ROOT);
 		if (!Directory.Exists(contentRoot)) Directory.CreateDirectory(contentRoot);
@@ -87,7 +79,7 @@ public class ModBundleParser
 				bundleRootPaths.Add(modDef.bundleName, dirPath);
 				loadedModRecords.Add(new(modDef.bundleName, modDef.bundleVersion));
 			}
-			catch (Exception ex)
+			catch (System.Exception ex)
 			{
 				Plugin.Log.LogError("Unexpected error while loading mod bundle: " + dirPath);
 				Plugin.Log.LogError(ex);
@@ -97,6 +89,21 @@ public class ModBundleParser
 		Plugin.LogInfo($"Detected and loaded {pendingLoadModDefs.Count} module bundles.");
 
 		ModAssetHandler.PrepareAssets();
+
+		ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.OK);
+	}
+
+	public static void UnloadMod()
+	{
+		pendingLoadModDefs.Clear();
+		loadedModDefs.Clear();
+		loadedModRecords.Clear();
+		registeredPrefixes.Clear();
+		allManifestPaths.Clear();
+		bundleRootPaths.Clear();
+		ModAssetHandler.moduleDefLists.Clear();
+		ModModuleLoader.thumbnails.Clear();
+		ModModuleLoader.partIsFrame.Clear();
 	}
 
 	private static bool GatherManifests(string searchPath)
