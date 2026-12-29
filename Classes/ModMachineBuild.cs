@@ -198,8 +198,18 @@ public class ModMachineBuild
 
 		if (__instance.__1__state == 4)
 		{
-			ModModuleLoader.ReplaceAssets(__instance.__4__this.BuildFrame_T.gameObject, __instance.__4__this.BuildFrame_T._ModuleData);
-			ModModuleLoader.ReplaceAssets(__instance.__4__this.BuildFrame_B.gameObject, __instance.__4__this.BuildFrame_B._ModuleData);
+			if (ModBundleParser.IsValidPrefix(__instance.basicData._TopFrame))
+			{
+				__instance.__4__this.BuildFrame_T._ModuleData._FileName = __instance.basicData._TopFrame;
+				ModModuleLoader.SetupModule(__instance.__4__this.BuildFrame_T.gameObject, __instance.__4__this.BuildFrame_T._ModuleData._FileName, __instance.__4__this.BuildFrame_T._ModuleData);
+				foreach (var ren in __instance.__4__this.BuildFrame_T._ModuleData.AllRenderer) BuildMachine_SetPalette(__instance.__4__this, ren, false);
+			}
+			if (ModBundleParser.IsValidPrefix(__instance.basicData._BottomFrame))
+			{
+				__instance.__4__this.BuildFrame_B._ModuleData._FileName = __instance.basicData._BottomFrame;
+				ModModuleLoader.SetupModule(__instance.__4__this.BuildFrame_B.gameObject, __instance.__4__this.BuildFrame_B._ModuleData._FileName, __instance.__4__this.BuildFrame_B._ModuleData);
+				foreach (var ren in __instance.__4__this.BuildFrame_B._ModuleData.AllRenderer) BuildMachine_SetPalette(__instance.__4__this, ren, false);
+			}
 		}
 	}
 
@@ -298,7 +308,7 @@ public class ModMachineBuild
 
 	[HarmonyPostfix]
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.SetPalette))]
-	private static void BuildMachine_SetPalette(BuildMachine __instance, Renderer Ren, bool IsSub)
+	public static void BuildMachine_SetPalette(BuildMachine __instance, Renderer Ren, bool IsSub)
 	{
 		if (Plugin.isDisabled) return;
 		if (Ren == null) return;
