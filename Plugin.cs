@@ -64,7 +64,18 @@ public class Plugin : BasePlugin
 		jsonInlineOptions.Converters.Add(new MaterialDataConverter());
 
 		List<RPCComms.RPCDefinition> RPCs = [new() { command = "SetCustomData", callable = OnlineHelper.RPC_SetCustomData }];
-		ModRegistry.Register(MyPluginInfo.PLUGIN_GUID, MyPluginInfo.PLUGIN_NAME, MyPluginInfo.PLUGIN_VERSION, RequirementScope.Everyone, VersionStrictness.Exact, () => ModBundleParser.loadedModRecords, SetLoadMod, RPCs);
+		ModRecord record = new()
+		{
+			Id = MyPluginInfo.PLUGIN_GUID,
+			Name = MyPluginInfo.PLUGIN_NAME,
+			Version = MyPluginInfo.PLUGIN_VERSION,
+			Scope = RequirementScope.Everyone,
+			Strictness = VersionStrictness.Exact,
+			PluginLoader = SetLoadMod,
+			BundleRetriever = static () => ModBundleParser.loadedModRecords,
+			RPCDefinitions = RPCs,
+		};
+		ModRegistry.Register(record);
 
 		IL2CPPChainloader.AddUnityComponent<ModModuleLoader>();
 
@@ -205,6 +216,14 @@ public class Main
 		if (ModBundleParser.IsValidPrefix(name))
 		{
 			ModModuleLoader.SetupModule(__result, name);
+		}
+		else if (name.Length == 0) // Untested
+		{
+			if (AllPlayerData.ins.TryGetMyPlayer(out var data))
+			{
+				data.Relay.buildMachine.StopAllCoroutines();
+				ModMachineBuild.LoadDefaultMachine();
+			}
 		}
 	}
 

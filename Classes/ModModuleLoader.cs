@@ -25,18 +25,23 @@ public class ModModuleLoader : MonoBehaviour
 		DontDestroyOnLoad(this);
 	}
 
-	public static void SetupModule(GameObject module, string key)
+	public static void SetupModule(GameObject module, string key, ModuleData moduleData = null)
 	{
 		if (Plugin.isDisabled) return;
-		ModuleData moduleData = module.GetComponent<ModuleData>();
+		if (moduleData == null) moduleData = module.GetComponent<ModuleData>();
 
 		if (key.StartsWith("Module/") || key.StartsWith("Frame/")) moduleData._FileName = key;
-		else moduleData._FileName = (partIsFrame[key] ? "Frame/" : "Module/") + key;
-		Plugin.LogDebug("Key: " + key);
+		else if (partIsFrame.ContainsKey(key)) moduleData._FileName = (partIsFrame[key] ? "Frame/" : "Module/") + key;
+		else
+		{
+			Plugin.LogError($"Could not find module ID {key}.");
+			return;
+		}
+		Plugin.LogDebug("Setup Key: " + key);
 
 		BoxCollider moduleSelector = module.GetComponentInChildren<BoxCollider>();
 		if (!moduleSelector && moduleData._FileName.StartsWith("Module/"))
-			Plugin.Log.LogWarning($"Module {key} has no BoxCollider selector.");
+			Plugin.LogWarning($"Module {key} has no BoxCollider selector.");
 
 		string[] replacedShaders = ["M_Main", "M_Sub", "M_Mecha", "M_Accent", "M_Light", "M_Belly", "M_Tube", "M_Tentacle"];
 		string[] replacedMaterials = ["M_Glass", "M_Extra1", "M_Extra2", "M_Extra3"];
@@ -64,8 +69,11 @@ public class ModModuleLoader : MonoBehaviour
 				{
 					if (matName.StartsWith(replacedShaders[j]))
 					{
-						mat.shader = ModMachineBuild.mechShader;
-						mat.SetFloat("_MetallicPow", 0f);
+						if (!matName.ToLower().Contains("light"))
+						{
+							mat.shader = ModMachineBuild.mechShader;
+							// mat.SetFloat("_MetallicPow", 0f);
+						}
 						mats.Add(mat);
 						break;
 					}
@@ -176,12 +184,14 @@ public class ModModuleLoader : MonoBehaviour
 
 	[HarmonyPostfix]
 	[HarmonyPatch(typeof(BuildMachine), nameof(BuildMachine.ChangeFrame))]
-	private static void BuildMachine_ChangeFrame(BuildMachine __instance, bool IsUpper)
+	private static void BuildMachine_ChangeFrame(BuildMachine __instance, bool IsUpper, string fileName)
 	{
 		if (Plugin.isDisabled) return;
+		if (!ModBundleParser.IsValidPrefix(fileName)) return;
 		BuildFrame frame = IsUpper ? __instance.BuildFrame_T : __instance.BuildFrame_B;
 		frame._ModuleData._MyID = -1;
-		ReplaceAssets(frame.gameObject, frame._ModuleData);
+		SetupModule(frame.gameObject, fileName, frame._ModuleData);
+		foreach (var ren in frame._ModuleData.AllRenderer) ModMachineBuild.BuildMachine_SetPalette(__instance, ren, false);
 	}
 
 	[HarmonyPrefix]
