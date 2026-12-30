@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using ArchEmperorLib;
@@ -20,7 +21,8 @@ namespace ArchExpansionMod;
 public class Plugin : BasePlugin
 {
 	internal static new ManualLogSource Log;
-	public static ConfigEntry<bool> logVerbose;
+	public static ConfigEntry<ModSettingsManager.ToggleEnum> debugMode;
+	public static CycleConfigEntry<ModSettingsManager.ToggleEnum> confDebugMode;
 	public static string BUNDLE_ROOT;
 	public static string CUSTOM_MACHINE_PATH;
 	public static JsonSerializerOptions jsonIndentedOptions;
@@ -46,7 +48,7 @@ public class Plugin : BasePlugin
 			return;
 		}
 
-		logVerbose = Config.Bind("Debug", "logVerbose", false, "Log additional events for debugging purposes.");
+		debugMode = Config.Bind("Debug", "logVerbose", ModSettingsManager.ToggleEnum.off, "Log additional events for debugging purposes.");
 
 		var harmony = Harmony.CreateAndPatchAll(typeof(Main));
 		harmony.PatchAll(typeof(MainMenu));
@@ -73,6 +75,7 @@ public class Plugin : BasePlugin
 			Strictness = VersionStrictness.Exact,
 			PluginLoader = SetLoadMod,
 			BundleRetriever = static () => ModBundleParser.loadedModRecords,
+			BundleFolder = Path.Combine(Paths.PluginPath, "ArchExpansionMod"),
 			RPCDefinitions = RPCs,
 		};
 		ModRegistry.Register(record);
@@ -167,7 +170,9 @@ public class Plugin : BasePlugin
 	public static void LogInfo(object data) => Log.LogInfo(data);
 	public static void LogWarning(object data) => Log.LogWarning(data);
 	public static void LogError(object data) => Log.LogError(data);
-	public static void LogDebug(object data) { if (logVerbose.Value == true) Log.LogInfo(data); }
+	public static void LogDebug(object data) { if (debugMode.Value == ModSettingsManager.ToggleEnum.on) Log.LogInfo(data); }
+
+
 }
 
 public class Main
@@ -184,6 +189,8 @@ public class Main
 	{
 		ModuleRegistrator.PopulateLocalization();
 		LocalizationSettings.add_SelectedLocaleChanged((Il2CppSystem.Action<UnityEngine.Localization.Locale>)((locale) => ModuleRegistrator.PopulateLocalization()));
+
+
 	}
 
 	[HarmonyPrefix]
@@ -269,9 +276,22 @@ public class MainMenu
 	public static void InitializeMain(ref Scene_MainMenu __instance)
 	{
 		if (once) return; once = true;
-		ModManager.SetCredits(MyPluginInfo.PLUGIN_GUID, MakeCredits());
-		ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.OK);
 
+		Localization.AddTranslation(MyPluginInfo.PLUGIN_GUID, new() { { Localization.Locales.DEFAULT, Locale.englishDict } });
+
+		ModManager.SetCredits(MyPluginInfo.PLUGIN_GUID, MakeCredits());
+
+		Plugin.confDebugMode = new(ArchEmperorLib.MyPluginInfo.PLUGIN_GUID, Plugin.debugMode, ModSettingsManager.ConfigEnums.toggleEnums);
+
+		SettingBlock settingBlock = new();
+		settingBlock.AddSetting(Locale.Items.DEBUG_MODE, Plugin.confDebugMode);
+		ModManager.SetSettings(MyPluginInfo.PLUGIN_GUID, settingBlock);
+
+		ModManager.OnModSettignsApply += static (guid) => { if (MyPluginInfo.PLUGIN_GUID == guid) Plugin.confDebugMode.Confirm(); };
+		ModManager.OnModSettignsCancel += static (guid) => { if (MyPluginInfo.PLUGIN_GUID == guid) Plugin.confDebugMode.Cancel(); };
+		ModManager.OnModSettignsRefresh += static (guid) => { if (MyPluginInfo.PLUGIN_GUID == guid) Plugin.confDebugMode.Cancel(); };
+
+		ModManager.SetModStatus(MyPluginInfo.PLUGIN_GUID, ModManager.ModStatusEnum.OK);
 	}
 	private static CreditBlock MakeCredits()
 	{
@@ -284,4 +304,14 @@ public class MainMenu
 		creditData.AddText(CreditBlock.FONT_SIZE.NORMAL, "Merilax");
 		return creditData;
 	}
+}
+
+public class Locale()
+{
+	public static class Items
+	{
+		public const string DEBUG_MODE = "DEBUG_MODE";
+	}
+	public readonly static Dictionary<string, string> englishDict = new()
+	{ {Items.DEBUG_MODE, "Debug mode"} };
 }
